@@ -184,7 +184,7 @@ class PaymentService extends AbstractDaoCompanyService<Payment> {
 			item.billing = billObject
 			item.recordNo = recordNo
 			item.description = 'PAYMENT '+paymentVal.receiptType+' #' + paymentVal.orNumber + '[' + paymentVal.remarks + ']'.toUpperCase()
-			item.qty = 1
+			item.qty = BigDecimal.ONE
 			item.debit = BigDecimal.ZERO
 			item.credit = paymentVal.totalPayments
 			item.subTotal = BigDecimal.ZERO - paymentVal.totalPayments

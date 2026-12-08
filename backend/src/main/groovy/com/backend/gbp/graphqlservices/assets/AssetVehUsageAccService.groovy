@@ -35,13 +35,13 @@ class AssetVehUsageAccService extends AbstractDaoService<AssetVehicleUsageAccumu
             @GraphQLArgument(name = "size") Integer size
     ) {
 
-        String query = '''Select p from AssetVehicleUsageAccumulation p where p.asset.id = :asset AND
+        String query = '''Select p from AssetVehicleUsageAccumulation p where p.asset.id = :asset AND p.asset.company = :company AND
 						lower(concat(p.asset.description)) like lower(concat('%',:filter,'%')) 
 						 AND p.dateOfUsage >= :startDate
                          AND p.dateOfUsage <= :endDate
 						'''
 
-        String countQuery = '''Select count(p) from AssetVehicleUsageAccumulation p where p.asset.id = :asset AND
+        String countQuery = '''Select count(p) from AssetVehicleUsageAccumulation p where p.asset.id = :asset AND p.asset.company = :company AND
 							lower(concat(p.asset.description)) like lower(concat('%',:filter,'%'))
 							 AND p.dateOfUsage >= :startDate
                              AND p.dateOfUsage <= :endDate
@@ -52,6 +52,7 @@ class AssetVehUsageAccService extends AbstractDaoService<AssetVehicleUsageAccumu
         params.put('asset', asset)
         params.put('startDate', startDate)
         params.put('endDate', endDate)
+        params.put('company', SecurityUtils.currentCompanyId())
 
         query += ''' ORDER BY p.dateOfUsage DESC'''
 

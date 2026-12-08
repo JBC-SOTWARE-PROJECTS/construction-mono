@@ -11,25 +11,40 @@ interface VehicleUsageRepository extends JpaRepository<VehicleUsageMonitoring, U
 
     Optional<VehicleUsageMonitoring> findByIdAndCompany(UUID id, UUID company)
 
-    @Query('''
-        SELECT COALESCE(SUM(usage.calculatedRentalFee), 0)
-        FROM VehicleUsageMonitoring usage
-        WHERE usage.asset.id = :asset
+    @Query(value = '''
+        SELECT COALESCE(SUM(usage.calculated_rental_fee), 0)
+        FROM asset.vehicle_usage_monitoring usage
+        WHERE usage.asset = :asset
           AND usage.company = :company
-    ''')
+          AND COALESCE(usage.deleted, false) = false
+    ''', nativeQuery = true)
     BigDecimal sumCalculatedRentalFeeByAssetAndCompany(
             @Param("asset") UUID asset,
             @Param("company") UUID company
     )
 
-    @Query(
-            value = """Select p from VehicleUsageMonitoring p where p.asset.id = :asset ORDER BY p.startDatetime DESC"""
+    @Query('''
+        SELECT usage
+        FROM VehicleUsageMonitoring usage
+        WHERE usage.asset.id = :asset
+          AND usage.company = :company
+        ORDER BY usage.startDatetime DESC
+    ''')
+    List<VehicleUsageMonitoring> findByAssetAndCompany(
+            @Param("asset") UUID asset,
+            @Param("company") UUID company
     )
-    List<VehicleUsageMonitoring> findByAsset(@Param("asset") UUID asset)
 
-    @Query(
-            value = """Select p from VehicleUsageMonitoring p where p.project.id = :project ORDER BY p.startDatetime DESC"""
+    @Query('''
+        SELECT usage
+        FROM VehicleUsageMonitoring usage
+        WHERE usage.project.id = :project
+          AND usage.company = :company
+        ORDER BY usage.startDatetime DESC
+    ''')
+    List<VehicleUsageMonitoring> findByProjectAndCompany(
+            @Param("project") UUID project,
+            @Param("company") UUID company
     )
-    List<VehicleUsageMonitoring> findByProject(@Param("project") UUID project)
 
 }

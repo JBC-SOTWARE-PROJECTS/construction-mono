@@ -12,14 +12,17 @@ interface VehicleUsageExpenseRepository extends JpaRepository<VehicleUsageExpens
 
     Optional<VehicleUsageExpense> findByIdAndVehicleUsageIdAndCompany(UUID id, UUID vehicleUsageId, UUID company)
 
-    @Query('''
+    @Query(value = '''
         SELECT COALESCE(SUM(expense.amount), 0)
-        FROM VehicleUsageExpense expense
-        JOIN expense.vehicleUsage usage
-        WHERE usage.asset.id = :asset
+        FROM asset.vehicle_usage_expense expense
+        JOIN asset.vehicle_usage_monitoring usage
+          ON usage.id = expense.vehicle_usage
+        WHERE usage.asset = :asset
           AND expense.company = :company
           AND usage.company = :company
-    ''')
+          AND COALESCE(expense.deleted, false) = false
+          AND COALESCE(usage.deleted, false) = false
+    ''', nativeQuery = true)
     BigDecimal sumAmountByAssetAndCompany(
             @Param("asset") UUID asset,
             @Param("company") UUID company
