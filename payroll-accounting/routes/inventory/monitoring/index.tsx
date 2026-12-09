@@ -14,6 +14,7 @@ import {
   useItemGroups,
 } from "@/hooks/inventory";
 import ProjectInventoryMonitoringTable from "@/components/inventory/project-details/projectInventoryTable";
+import ProjectGasolineBalances from "@/components/inventory/ProjectGasolineBalances";
 import { AccountContext } from "@/components/accessControl/AccountContext";
 import { useDialog } from "@/hooks";
 import UpsertCriticalQty from "@/components/inventory/project-details/dialogs/upsertCriticalQty";
@@ -71,6 +72,9 @@ export default function InventoryProjectMonitoringContent() {
     <PageContainer
       title="Inventory Monitoring"
       content="Inventory Oversight: Simplifying Monitoring for Better Management.">
+      <div style={{ marginBottom: 16 }}>
+        <ProjectGasolineBalances />
+      </div>
       <ProCard
         title="Inventory"
         headStyle={{

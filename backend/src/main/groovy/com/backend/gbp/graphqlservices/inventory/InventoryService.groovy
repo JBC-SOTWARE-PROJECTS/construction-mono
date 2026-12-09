@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.backend.gbp.domain.User
 import com.backend.gbp.domain.hrm.Employee
 import com.backend.gbp.domain.inventory.Inventory
+import com.backend.gbp.domain.inventory.ProjectGasolineBalance
 import com.backend.gbp.graphqlservices.base.AbstractDaoService
 import com.backend.gbp.repository.UserRepository
 import com.backend.gbp.repository.hrm.EmployeeRepository
@@ -19,10 +20,13 @@ import io.leangen.graphql.annotations.GraphQLQuery
 import io.leangen.graphql.spqr.spring.annotations.GraphQLApi
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.Page
+import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Component
 
 import java.math.RoundingMode
+import java.sql.ResultSet
 import java.time.Instant
 
 @Component
@@ -75,6 +79,71 @@ class InventoryService extends AbstractDaoService<Inventory> {
 		params.put('itemId', itemId)
 		params.put('company', company)
 		createQuery(query, params).resultList.find()
+	}
+
+	@GraphQLQuery(name = "projectGasolineBalances")
+	List<ProjectGasolineBalance> projectGasolineBalances() {
+		def roles = SecurityUtils.getRoles()
+		if (!roles.contains('ROLE_ADMIN') && !roles.contains('ROLE_INVENTORY')) {
+			throw new AccessDeniedException('Inventory access is required')
+		}
+		def company = SecurityUtils.currentCompanyId()
+		if (!company) {
+			throw new AccessDeniedException('A company context is required')
+		}
+
+		Map<String, Object> params = [company: company] as Map<String, Object>
+		def items = namedParameterJdbcTemplate.queryForList('''
+			SELECT i.id, u.unit_description
+			FROM inventory.item i
+			LEFT JOIN inventory.unit_measurements u ON u.id = i.unit_of_usage
+				AND (u.company = :company OR u.company IS NULL)
+			WHERE i.company = :company AND upper(trim(i.desc_long)) = 'GASOLINE'
+				AND i.active = true AND i.deleted IS NOT TRUE
+			LIMIT 2
+		''', params)
+		if (items.isEmpty()) {
+			return []
+		}
+		if (items.size() > 1) {
+			throw new IllegalStateException('Multiple active items are named GASOLINE')
+		}
+		params.put('item', items.first().get('id'))
+		String unit = items.first().get('unit_description') as String
+
+		// Like inventory.onhandref, count only included movements at the source office.
+		// Legacy movements without a company are scoped by the company-owned item and office.
+		return namedParameterJdbcTemplate.query('''
+			WITH company_projects AS (
+				SELECT p.id, p.code, p.description, o.id AS office_id, o.office_description
+				FROM projects.projects p
+				LEFT JOIN public.office o ON o.id = p.location AND o.company = :company
+				WHERE p.company = :company AND p.deleted IS NOT TRUE
+			), on_hand AS (
+				SELECT l.source_office, sum(l.ledger_qty_in - l.ledger_qty_out) AS balance
+				FROM inventory.inventory_ledger l
+				WHERE l.item = :item AND l.is_include = true
+					AND (l.company = :company OR l.company IS NULL)
+					AND l.source_office IN (SELECT office_id FROM company_projects)
+				GROUP BY l.source_office
+			)
+			SELECT p.id, p.code, p.description, p.office_description,
+				p.office_id IS NOT NULL AND count(*) OVER (PARTITION BY p.office_id) > 1 AS shared_location,
+				CASE WHEN p.office_id IS NOT NULL THEN coalesce(h.balance, 0) END AS balance
+			FROM company_projects p
+			LEFT JOIN on_hand h ON h.source_office = p.office_id
+			ORDER BY balance DESC NULLS LAST, p.code, p.id
+		''', params, { ResultSet row, int index ->
+			new ProjectGasolineBalance(
+					projectId: row.getObject('id', UUID.class),
+					projectCode: row.getString('code'),
+					projectName: row.getString('description'),
+					locationName: row.getString('office_description'),
+					sharedLocation: row.getBoolean('shared_location'),
+					balance: row.getBigDecimal('balance')?.stripTrailingZeros()?.toPlainString(),
+					unit: unit
+			)
+		} as RowMapper<ProjectGasolineBalance>)
 	}
 
 	@GraphQLQuery(name = "inventoryListPageable")

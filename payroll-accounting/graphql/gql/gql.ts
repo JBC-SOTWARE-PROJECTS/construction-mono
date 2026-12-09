@@ -18,6 +18,7 @@ const documents = {
     "\n  mutation AddSubAccount($id: UUID, $accountId: UUID) {\n    addSubAccountToIntegration(id: $id, accountId: $accountId)\n  }\n": types.AddSubAccountDocument,
     "\n  mutation UpdateIntegrationItem(\n    $fields: Map_String_ObjectScalar\n    $integrationId: UUID\n    $integrationItemId: UUID\n  ) {\n    updateIntegrationItem(\n      fields: $fields\n      integrationId: $integrationId\n      integrationItemId: $integrationItemId\n    )\n  }\n": types.UpdateIntegrationItemDocument,
     "\n  mutation TransferIntegration($id: UUID, $fields: Map_String_ObjectScalar) {\n    transferIntegration(id: $id, fields: $fields)\n  }\n": types.TransferIntegrationDocument,
+    "\n  query GetProjectGasolineBalances {\n    projectGasolineBalances {\n      projectId\n      projectCode\n      projectName\n      locationName\n      sharedLocation\n      balance\n      unit\n    }\n  }\n": types.GetProjectGasolineBalancesDocument,
     "\n  mutation updatePayrollAllowanceStatus(\n    $payrollId: UUID\n    $status: PayrollStatus\n  ) {\n    data: updatePayrollAllowanceStatus(payrollId: $payrollId, status: $status) {\n      success\n      message\n      response\n    }\n  }\n": types.UpdatePayrollAllowanceStatusDocument,
     "\n  mutation updatePayrollContributionStatus(\n    $payrollId: UUID\n    $status: PayrollStatus\n  ) {\n    data: updatePayrollContributionStatus(\n      payrollId: $payrollId\n      status: $status\n    ) {\n      success\n      message\n      response\n    }\n  }\n": types.UpdatePayrollContributionStatusDocument,
     "\n  mutation ChangePassword($username: String, $password: String) {\n    newPassword: changePassword(username: $username, password: $password)\n  }\n": types.ChangePasswordDocument,
@@ -57,6 +58,10 @@ export function graphql(source: "\n  mutation UpdateIntegrationItem(\n    $field
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation TransferIntegration($id: UUID, $fields: Map_String_ObjectScalar) {\n    transferIntegration(id: $id, fields: $fields)\n  }\n"): (typeof documents)["\n  mutation TransferIntegration($id: UUID, $fields: Map_String_ObjectScalar) {\n    transferIntegration(id: $id, fields: $fields)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query GetProjectGasolineBalances {\n    projectGasolineBalances {\n      projectId\n      projectCode\n      projectName\n      locationName\n      sharedLocation\n      balance\n      unit\n    }\n  }\n"): (typeof documents)["\n  query GetProjectGasolineBalances {\n    projectGasolineBalances {\n      projectId\n      projectCode\n      projectName\n      locationName\n      sharedLocation\n      balance\n      unit\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
