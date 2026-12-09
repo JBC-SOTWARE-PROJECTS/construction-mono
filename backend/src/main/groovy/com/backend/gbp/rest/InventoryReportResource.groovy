@@ -2,6 +2,7 @@ package com.backend.gbp.rest
 
 import com.backend.gbp.domain.Office
 import com.backend.gbp.domain.assets.VehicleUsageMonitoring
+import com.backend.gbp.domain.assets.Assets
 import com.backend.gbp.graphqlservices.CompanySettingsService
 import com.backend.gbp.graphqlservices.assets.VehicleUsageMonitoringService
 import com.backend.gbp.graphqlservices.inventory.InventoryService
@@ -17,6 +18,7 @@ import com.backend.gbp.graphqlservices.inventory.ReturnSupplierService
 import com.backend.gbp.graphqlservices.inventory.StockIssuanceService
 import com.backend.gbp.graphqlservices.inventory.StockIssueItemsService
 import com.backend.gbp.repository.asset.VehicleUsageRepository
+import com.backend.gbp.repository.asset.AssetsRepository
 import com.backend.gbp.repository.hrm.EmployeeRepository
 import com.google.gson.Gson
 import com.backend.gbp.domain.hrm.Employee
@@ -132,6 +134,9 @@ class InventoryReportResource {
 
 	@Autowired
 	VehicleUsageRepository vehicleUsageRepository
+
+	@Autowired
+	AssetsRepository assetsRepository
 
     @RequestMapping(value = ['/po_report/{id}'], produces = ['application/pdf'])
     ResponseEntity<byte[]> poReport(@PathVariable('id') UUID id) {
@@ -332,15 +337,20 @@ class InventoryReportResource {
 			@Override
 			ResponseEntity<byte[]> call() throws Exception {
 
-				List<VehicleUsageMonitoring> vehList = vehicleUsageRepository.findByAsset(id);
+				UUID company = SecurityUtils.currentCompanyId()
+				Assets asset = assetsRepository.findByIdAndCompany(id, company)
+						.orElseThrow { new IllegalArgumentException("Asset was not found.") }
+				List<VehicleUsageMonitoring> vehList = vehicleUsageRepository.findByAssetAndCompany(id, company)
 				def com = companySettingsService.comById()
 				
 				StringBuffer buffer = new StringBuffer()
 
 				CSVPrinter csvPrinter = new CSVPrinter(buffer, CSVFormat.POSTGRESQL_CSV)
 				csvPrinter.printRecord("Company Name",com.companyName)
-				csvPrinter.printRecord("Asset Name",  vehList[0].asset.item.descLong + "/" + vehList[0].asset.model)
-				csvPrinter.printRecord("Usage ",getDateFromInstant(vehList[0].startDatetime).toString() + "to" + getDateFromInstant(vehList[vehList.size()-1].endDatetime).toString())
+				csvPrinter.printRecord("Asset Name",  asset.item.descLong + "/" + asset.model)
+				if (vehList) {
+					csvPrinter.printRecord("Usage ", getDateFromInstant(vehList.first().startDatetime).toString() + " to " + getDateFromInstant(vehList.last().endDatetime).toString())
+				}
 				csvPrinter.printRecord("")
 				csvPrinter.printRecord(
 						"Date",
@@ -416,7 +426,7 @@ class InventoryReportResource {
 	@RequestMapping(value = ['/trip_ticket/{id}'], produces = ['application/pdf'])
 	ResponseEntity<byte[]> trip_ticket(@PathVariable('id') UUID id) {
 
-		VehicleUsageMonitoring vhmonitor =  vehicleUsageMonitoringService.findOne(id);
+		VehicleUsageMonitoring vhmonitor = vehicleUsageMonitoringService.vehicleUsageByIdForCurrentCompany(id)
 
 		Employee currentEmp = employeeRepository.findByUsername(SecurityUtils.currentLogin()).first()
 
