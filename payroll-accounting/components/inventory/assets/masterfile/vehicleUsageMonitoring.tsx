@@ -1,5 +1,10 @@
 import React from "react";
-import { EyeOutlined, EditOutlined, PaperClipOutlined } from "@ant-design/icons";
+import {
+  DeleteOutlined,
+  EyeOutlined,
+  EditOutlined,
+  PaperClipOutlined,
+} from "@ant-design/icons";
 import type { MenuProps } from "antd";
 import { Row, Col, Table, Pagination, Tag, Dropdown, Button } from "antd";
 import { ColumnsType } from "antd/es/table";
@@ -23,6 +28,8 @@ type IProps = {
   handleView: (record: VehicleUsageMonitoring) => void;
   handleSupplier: (record: VehicleUsageMonitoring) => void;
   handleAttachment: (record: VehicleUsageMonitoring) => void;
+  handleVoid: (record: VehicleUsageMonitoring) => void;
+  voidLoading: boolean;
   changePage: (page: number) => void;
 };
 
@@ -34,6 +41,8 @@ export default function VehicleUsageMonitoringTable({
   handleView,
   handleSupplier,
   handleAttachment,
+  handleVoid,
+  voidLoading,
   changePage,
 }: IProps) {
   const router = useRouter();
@@ -147,6 +156,18 @@ export default function VehicleUsageMonitoringTable({
                 type="primary"
                 onClick={() => {
                   handleAttachment(record);
+                }}
+                allowedPermissions={["manage_vehicle_usage"]}
+              />
+            </Col>
+            <Col>
+              <CustomButton
+                danger
+                icon={<DeleteOutlined />}
+                loading={voidLoading}
+                tooltip="Void vehicle usage"
+                onClick={() => {
+                  handleVoid(record);
                 }}
                 allowedPermissions={["manage_vehicle_usage"]}
               />

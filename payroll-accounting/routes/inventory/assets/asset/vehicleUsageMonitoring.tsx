@@ -3,7 +3,7 @@ import {
   ProCard,
   ProFormGroup,
 } from "@ant-design/pro-components";
-import { Input, Button, message} from "antd";
+import { Input, Button, Modal, message} from "antd";
 import { CloudDownloadOutlined, PlusCircleOutlined } from "@ant-design/icons";
 import { useDialog } from "@/hooks";
 import { useRouter } from "next/router";
@@ -21,6 +21,8 @@ import VehicleUsageAttachemntModal from "@/components/inventory/assets/dialogs/v
 import CustomButton from "@/components/common/CustomButton";
 import { getUrlPrefix } from "@/utility/graphql-client";
 import useGetVehicleUsageLatest from "@/hooks/asset/useGetVehicleUsageLatest";
+import { VOID_VEHICLE_USAGE } from "@/graphql/assets/queries";
+import ConfirmationPasswordHook from "@/hooks/promptPassword";
 
 type Props = {};
 const { Search } = Input;
@@ -44,6 +46,10 @@ export default function VehicleUsageMonitoringComponent({}: Props) {
   const router = useRouter();
   const [state, setState] = useState(initialState);
   const [csvLoading, setCsvLoading] = useState(false);
+  const [showPasswordConfirmation] = ConfirmationPasswordHook();
+  const [voidVehicleUsage, { loading: voidLoading }] = useMutation(
+    VOID_VEHICLE_USAGE
+  );
 
   const [latestUsage, latestUsageloading, latestUsagesetFilters] = useGetVehicleUsageLatest({
     variables:{
@@ -97,6 +103,34 @@ export default function VehicleUsageMonitoringComponent({}: Props) {
        
      });
    };
+
+  const onVoidRecord = (record: VehicleUsageMonitoring) => {
+    Modal.confirm({
+      title: "Void vehicle usage?",
+      content:
+        "This removes its rental fee, expenses, labor cost, fuel, and odometer usage from connected reports.",
+      okText: "Void",
+      okButtonProps: { danger: true },
+      onOk: () =>
+        showPasswordConfirmation(async () => {
+          try {
+            const result = await voidVehicleUsage({
+              variables: { id: record.id },
+            });
+
+            if (!result.data?.voidVehicleUsage) {
+              message.error("Unable to void vehicle usage.");
+              return;
+            }
+
+            await Promise.all([refetch(), latestUsagesetFilters()]);
+            message.success("Vehicle usage successfully voided.");
+          } catch (error) {
+            message.error("Unable to void vehicle usage. Please try again.");
+          }
+        }),
+    });
+  };
 
    const onHandleDownloadCSV = () => {
     let apiURL =
@@ -154,6 +188,8 @@ export default function VehicleUsageMonitoringComponent({}: Props) {
           handleView={(record) => onUpsertRecord(record, true)}
           handleSupplier={(record) => {}}
           handleAttachment={(record) => onVehicleUsageAttach(record)}
+          handleVoid={onVoidRecord}
+          voidLoading={voidLoading}
           changePage={(page) => {
             setState((prev) => ({ ...prev, page: page }));
           }}

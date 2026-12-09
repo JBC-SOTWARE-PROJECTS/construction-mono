@@ -3,12 +3,14 @@ package com.backend.gbp.graphqlservices.assets
 import com.backend.gbp.domain.assets.AssetMaintenanceTypes
 import com.backend.gbp.domain.assets.VehicleUsageMonitoring
 import com.backend.gbp.domain.assets.enums.RepairMaintenanceStatus
+import com.backend.gbp.domain.User
 import com.backend.gbp.graphqlservices.base.AbstractDaoService
 import com.backend.gbp.repository.asset.AssetRepairMaintenanceItemRepository
 import com.backend.gbp.repository.asset.AssetsRepository
 import com.backend.gbp.repository.asset.VehicleUsageEmployeeRepository
 import com.backend.gbp.repository.asset.VehicleUsageExpenseRepository
 import com.backend.gbp.repository.asset.VehicleUsageRepository
+import com.backend.gbp.repository.UserRepository
 import com.backend.gbp.security.SecurityUtils
 import groovy.transform.Canonical
 import groovy.transform.TypeChecked
@@ -18,6 +20,7 @@ import io.leangen.graphql.annotations.GraphQLQuery
 import io.leangen.graphql.spqr.spring.annotations.GraphQLApi
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.Page
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Component
 
 import javax.transaction.Transactional
@@ -69,6 +72,9 @@ class VehicleUsageMonitoringService extends AbstractDaoService<VehicleUsageMonit
     @Autowired
     AssetsRepository assetsRepository
 
+    @Autowired
+    UserRepository userRepository
+
     @GraphQLMutation(name = "upsertVehicleUsageMonitoring")
     @Transactional
     VehicleUsageMonitoring upserVehicleUsageMonitoring(
@@ -106,6 +112,46 @@ class VehicleUsageMonitoringService extends AbstractDaoService<VehicleUsageMonit
         VehicleUsageMonitoring usage = upserVehicleUsageMonitoring(fields, id)
         vehicleUsageExpenseService.upsertVehicleUsageExpenses(usage.id, expenses, expensesToDelete)
         usage
+    }
+
+    @GraphQLMutation(name = "voidVehicleUsage")
+    @Transactional
+    Boolean voidVehicleUsage(@GraphQLArgument(name = "id") UUID id) {
+        UUID company = SecurityUtils.currentCompanyId()
+        if (id == null || company == null) {
+            throw new IllegalArgumentException("Vehicle usage is required.")
+        }
+
+        requireManageVehicleUsagePermission()
+        VehicleUsageMonitoring usage = vehicleUsageRepository.findByIdAndCompany(id, company)
+                .orElseThrow { new IllegalArgumentException("Vehicle usage was not found.") }
+
+        vehicleUsageRepository.delete(usage)
+        vehicleUsageRepository.flush()
+        true
+    }
+
+    VehicleUsageMonitoring vehicleUsageByIdForCurrentCompany(UUID id) {
+        UUID company = SecurityUtils.currentCompanyId()
+        if (id == null || company == null) {
+            throw new IllegalArgumentException("Vehicle usage was not found.")
+        }
+        vehicleUsageRepository.findByIdAndCompany(id, company)
+                .orElseThrow { new IllegalArgumentException("Vehicle usage was not found.") }
+    }
+
+    private void requireManageVehicleUsagePermission() {
+        if (SecurityUtils.getRoles().contains("ROLE_ADMIN")) {
+            return
+        }
+
+        User user = userRepository.findOneByLogin(SecurityUtils.currentLogin())
+        boolean allowed = user?.permissions?.any { permission ->
+            permission.name == "manage_vehicle_usage"
+        } ?: false
+        if (!allowed) {
+            throw new AccessDeniedException("You are not allowed to void vehicle usage.")
+        }
     }
 
     private static void validateCompanyAssociations(VehicleUsageMonitoring usage, UUID company) {
@@ -184,15 +230,16 @@ class VehicleUsageMonitoringService extends AbstractDaoService<VehicleUsageMonit
             @GraphQLArgument(name = "asset") UUID asset
     ) {
 
-        String query = '''Select p from VehicleUsageMonitoring p where p.asset.id = :asset AND
+        String query = '''Select p from VehicleUsageMonitoring p where p.asset.id = :asset AND p.company = :company AND
 						lower(concat(p.usagePurpose,p.route)) like lower(concat('%',:filter,'%'))'''
 
-        String countQuery = '''Select count(p) from VehicleUsageMonitoring p where p.asset.id = :asset AND
+        String countQuery = '''Select count(p) from VehicleUsageMonitoring p where p.asset.id = :asset AND p.company = :company AND
 							lower(concat(p.usagePurpose,p.route)) like lower(concat('%',:filter,'%'))'''
 
         Map<String, Object> params = new HashMap<>()
         params.put('filter', filter)
         params.put('asset', asset)
+        params.put('company', SecurityUtils.currentCompanyId())
 
         query += ''' ORDER BY p.startDatetime DESC'''
 
@@ -209,15 +256,16 @@ class VehicleUsageMonitoringService extends AbstractDaoService<VehicleUsageMonit
             @GraphQLArgument(name = "project") UUID project
     ) {
 
-        String query = '''Select p from VehicleUsageMonitoring p where p.project.id = :project AND
+        String query = '''Select p from VehicleUsageMonitoring p where p.project.id = :project AND p.company = :company AND
 						lower(concat(p.usagePurpose,p.route)) like lower(concat('%',:filter,'%'))'''
 
-        String countQuery = '''Select count(p) from VehicleUsageMonitoring p where p.project.id = :project AND
+        String countQuery = '''Select count(p) from VehicleUsageMonitoring p where p.project.id = :project AND p.company = :company AND
 							lower(concat(p.usagePurpose,p.route)) like lower(concat('%',:filter,'%'))'''
 
         Map<String, Object> params = new HashMap<>()
         params.put('filter', filter)
         params.put('project', project)
+        params.put('company', SecurityUtils.currentCompanyId())
 
         query += ''' ORDER BY p.startDatetime DESC'''
 
@@ -230,10 +278,11 @@ class VehicleUsageMonitoringService extends AbstractDaoService<VehicleUsageMonit
             @GraphQLArgument(name = "asset") UUID asset
     ) {
 
-        List<VehicleUsageMonitoring> vehList = vehicleUsageRepository.findByAsset(asset);
-
-        VehicleUsageMonitoring result = vehList[0]
-        return result
+        List<VehicleUsageMonitoring> vehList = vehicleUsageRepository.findByAssetAndCompany(
+                asset,
+                SecurityUtils.currentCompanyId()
+        )
+        vehList ? vehList.first() : null
     }
 
     @GraphQLQuery(name = "vehicleUsageMonitoringProjectLatest")
@@ -241,9 +290,10 @@ class VehicleUsageMonitoringService extends AbstractDaoService<VehicleUsageMonit
             @GraphQLArgument(name = "project") UUID project
     ) {
 
-        List<VehicleUsageMonitoring> vehList = vehicleUsageRepository.findByAsset(project);
-
-        VehicleUsageMonitoring result = vehList[0]
-        return result
+        List<VehicleUsageMonitoring> vehList = vehicleUsageRepository.findByProjectAndCompany(
+                project,
+                SecurityUtils.currentCompanyId()
+        )
+        vehList ? vehList.first() : null
     }
 }

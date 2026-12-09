@@ -51,6 +51,12 @@ export const UPSERT_VEHICLE_USAGE_WITH_EXPENSES = gql`
   }
 `;
 
+export const VOID_VEHICLE_USAGE = gql`
+  mutation ($id: UUID) {
+    voidVehicleUsage(id: $id)
+  }
+`;
+
 export const UPSERT_VEHICLE_USAGE_DOCS_RECORD = gql`
   mutation ($id: UUID, $fields: Map_String_ObjectScalar) {
     upsertVehicleUsageDocs(id: $id, fields: $fields) {
