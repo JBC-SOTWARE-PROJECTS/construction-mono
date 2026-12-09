@@ -6,8 +6,9 @@ import {
   ToolOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
-import { Alert, Card, Col, Row, Skeleton, Statistic, Typography } from "antd";
+import { Alert, Card, Col, Flex, Row, Skeleton, Statistic, Typography } from "antd";
 import { useRouter } from "next/router";
+import ProjectGasolineBalances from "@/components/inventory/ProjectGasolineBalances";
 
 interface AssetDashboardSummary {
   totalExpenses: number | string;
@@ -111,34 +112,35 @@ export default function AssetDashboard() {
   ];
 
   return (
-    <Card
-      title="Financial Overview"
-      extra={
-        <Typography.Text type="secondary">
-          Vehicle usage and repair/maintenance activity
-        </Typography.Text>
-      }>
-      <Row gutter={[16, 16]}>
-        {cards.map((card, index) => (
-          <Col key={card.title} xs={24} sm={12} xl={index < 2 ? 12 : 6}>
-            <Card size="small" bordered style={{ height: "100%" }}>
-              <Statistic
-                title={card.title}
-                value={Number(card.value ?? 0)}
-                prefix={
-                  <span style={{ color: card.color }}>
-                    {card.icon} Php
-                  </span>
-                }
-                formatter={(value) => currencyFormatter(value)}
-                valueStyle={{ color: card.color, fontWeight: 600 }}
-              />
-            </Card>
-          </Col>
-        ))}
-      </Row>
-
-      
-    </Card>
+    <Flex vertical gap="middle">
+      <Card
+        title="Financial Overview"
+        extra={
+          <Typography.Text type="secondary">
+            Vehicle usage and repair/maintenance activity
+          </Typography.Text>
+        }>
+        <Row gutter={[16, 16]}>
+          {cards.map((card, index) => (
+            <Col key={card.title} xs={24} sm={12} xl={index < 2 ? 12 : 6}>
+              <Card size="small" bordered style={{ height: "100%" }}>
+                <Statistic
+                  title={card.title}
+                  value={Number(card.value ?? 0)}
+                  prefix={
+                    <span style={{ color: card.color }}>
+                      {card.icon} Php
+                    </span>
+                  }
+                  formatter={(value) => currencyFormatter(value)}
+                  valueStyle={{ color: card.color, fontWeight: 600 }}
+                />
+              </Card>
+            </Col>
+          ))}
+        </Row>
+      </Card>
+      <ProjectGasolineBalances />
+    </Flex>
   );
 }

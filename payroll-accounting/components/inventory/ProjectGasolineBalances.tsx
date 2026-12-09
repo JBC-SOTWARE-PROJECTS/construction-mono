@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { gql, useQuery } from "@apollo/client";
 import { ReloadOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Empty, Skeleton, Typography, theme } from "antd";
+import Decimal from "decimal.js";
 import { AccountContext } from "@/components/accessControl/AccountContext";
 import { isInAnyRole } from "@/components/accessControl/AccessManager";
 import type { GetProjectGasolineBalancesQuery } from "@/graphql/gql/graphql";
@@ -96,7 +97,14 @@ function GasolineBalanceChart() {
                 .join(" · ");
               const quantity = project.balance == null
                 ? "—"
-                : [project.balance, project.unit].filter(Boolean).join(" ");
+                : [
+                    new Decimal(project.balance)
+                      .toFixed(2)
+                      .replace(/\B(?=(\d{3})+\.)/g, ","),
+                    project.unit,
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
 
               return (
                 <li key={project.projectId} className={styles.project} title={label}>
@@ -119,7 +127,9 @@ function GasolineBalanceChart() {
                       />
                     )}
                   </div>
-                  <Typography.Text className={styles.label} ellipsis>{name}</Typography.Text>
+                  <Typography.Text className={`${styles.label} ${styles.projectName}`}>
+                    {name}
+                  </Typography.Text>
                   {project.projectName && project.projectCode && (
                     <Typography.Text className={styles.label} type="secondary" ellipsis>
                       {project.projectCode}
