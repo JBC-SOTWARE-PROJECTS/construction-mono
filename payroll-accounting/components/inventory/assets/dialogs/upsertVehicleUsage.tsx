@@ -114,7 +114,7 @@ export default function UpsertVehicleUsageModal(props: IProps) {
         filter: "",
         page: 0,
         size: 10,
-        id: record?.asset?.id,
+        id: record?.asset?.id ?? assetType?.id,
       },
       fetchPolicy: "network-only",
     });
@@ -272,16 +272,17 @@ export default function UpsertVehicleUsageModal(props: IProps) {
 
   const handleRentalBasisChange = () => {
     const fieldsValue = form.getFieldsValue();
-    const rentBasis: RentalRates[] = dataRentalRates?.content.filter(
+    const rentBasis: RentalRates | undefined = dataRentalRates?.content.find(
       (record: RentalRates) => record?.id == fieldsValue?.rentalBasisId
     );
+    const rentalRate = rentBasis?.amount ?? 0;
 
     form.setFieldsValue({
-      rentalRate: rentBasis[0]?.amount,
+      rentalRate,
     });
 
     setCalculatedRental(
-      (fieldsValue?.rentUnitMeasureQuantity ?? 0) * rentBasis[0]?.amount
+      (fieldsValue?.rentUnitMeasureQuantity ?? 0) * rentalRate
     );
   };
 
@@ -568,65 +569,68 @@ console.log("initRecord", initRecord)
                     handleDeleted={handleDeleted}
                   />
                 </AccessControl>
-
-                <AccessControl
-                  allowedPermissions={["manage_employee_on_vehicle_usage"]}
-                >
-                  <Divider orientation="left">RENT DETAILS</Divider>
-                  <Row gutter={[8, 0]}>
-                    <Col span={12}>
-                      <FormSelect
-                        name="rentalBasisId"
-                        label="Rental Basis"
-                        propsselect={{
-                          options: rentUnitOpts,
-                          allowClear: true,
-                          placeholder: "Select rental basis",
-                          onChange: handleRentalBasisChange,
-                        }}
-                      />
-                    </Col>
-                    <Col span={3}>
-                      <FormInput
-                        name="rentUnitMeasureQuantity"
-                        label="Quantity"
-                        propsinput={{
-                          defaultValue: 0,
-                          type: "number",
-                          placeholder: "",
-                          onChange: handleRentRateChange,
-                        }}
-                      />
-                    </Col>
-                    <Col span={3}>
-                      <FormInput
-                        name="rentalRate"
-                        label="Rental Rate"
-                        propsinput={{
-                          defaultValue: 0,
-                          type: "number",
-                          placeholder: "",
-                          onChange: handleRentRateChange,
-                        }}
-                      />
-                    </Col>
-                    <Col span={4}>
-                      <FormInput
-                        name="calculatedRentalFee"
-                        label="Calculated Rental Fee"
-                        propsinput={{
-                          disabled: true,
-                          type: "number",
-                          placeholder: calculatedRental.toString(),
-                        }}
-                      />
-                    </Col>
-                  </Row>
-                </AccessControl>
               </>
             ) : (
               <></>
             )}
+
+            <AccessControl
+              allowedPermissions={[
+                "manage_employee_on_vehicle_usage",
+                "manage_vehicle_usage",
+              ]}
+            >
+              <Divider orientation="left">RENT DETAILS</Divider>
+              <Row gutter={[8, 0]}>
+                <Col span={12}>
+                  <FormSelect
+                    name="rentalBasisId"
+                    label="Rental Basis"
+                    propsselect={{
+                      options: rentUnitOpts,
+                      allowClear: true,
+                      placeholder: "Select rental basis",
+                      onChange: handleRentalBasisChange,
+                    }}
+                  />
+                </Col>
+                <Col span={3}>
+                  <FormInput
+                    name="rentUnitMeasureQuantity"
+                    label="Quantity"
+                    propsinput={{
+                      defaultValue: 0,
+                      type: "number",
+                      placeholder: "",
+                      onChange: handleRentRateChange,
+                    }}
+                  />
+                </Col>
+                <Col span={3}>
+                  <FormInput
+                    name="rentalRate"
+                    label="Rental Rate"
+                    propsinput={{
+                      defaultValue: 0,
+                      type: "number",
+                      placeholder: "",
+                      onChange: handleRentRateChange,
+                    }}
+                  />
+                </Col>
+                <Col span={4}>
+                  <FormInput
+                    name="calculatedRentalFee"
+                    label="Calculated Rental Fee"
+                    propsinput={{
+                      disabled: true,
+                      type: "number",
+                      placeholder: calculatedRental.toString(),
+                    }}
+                  />
+                </Col>
+              </Row>
+            </AccessControl>
           </Form>
         )}
       </>
