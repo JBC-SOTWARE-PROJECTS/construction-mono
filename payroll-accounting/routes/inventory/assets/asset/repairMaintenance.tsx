@@ -13,6 +13,7 @@ import useGetAssetRepairMaintenance from "@/hooks/asset/useGetAssetRepairMainten
 import UpsertRepairMaintenanceModal from "@/components/inventory/assets/dialogs/upsertAssetRepairMaintenance";
 import ViewRepairMaintenance from "@/components/inventory/assets/dialogs/viewRepairMaintenance";
 import CustomButton from "@/components/common/CustomButton";
+import PostedAssetDeliveries from "@/components/inventory/assets/displays/PostedAssetDeliveries";
 
 type Props = {};
 const { Search } = Input;
@@ -33,14 +34,16 @@ export default function AssetRepairMaintenanceComponent({}: Props) {
   const modalUpsert = useDialog(UpsertRepairMaintenanceModal);
   const modalViewRM = useDialog(ViewRepairMaintenance);
   const router = useRouter();
+  const assetId = typeof router.query.id === "string" ? router.query.id : undefined;
   const [state, setState] = useState(initialState);
 
   const [data, loading, refetch] = useGetAssetRepairMaintenance({
     variables: {
       ...state,
-      // id: router?.query?.id,
+      asset: assetId,
     },
     fetchPolicy: "network-only",
+    skip: !assetId,
   });
 
   const onUpsertRecord = (record?: any) => {
@@ -63,7 +66,7 @@ export default function AssetRepairMaintenanceComponent({}: Props) {
   return (
     <>
       <ProCard
-        title={`All Repairs and Maintenance`}
+        title={`Manual Entries Repairs and Maintenance`}
         headStyle={{
           flexWrap: "wrap",
         }}
@@ -74,7 +77,7 @@ export default function AssetRepairMaintenanceComponent({}: Props) {
             <Search
               size="middle"
               placeholder="Search here.."
-              onSearch={(e) => setState((prev) => ({ ...prev, filter: e }))}
+              onSearch={(e) => setState((prev) => ({ ...prev, filter: e, page: 0 }))}
               className="w-full"
             />
             <CustomButton
@@ -90,7 +93,7 @@ export default function AssetRepairMaintenanceComponent({}: Props) {
       >
         <AssetRepairMaintenanceTable
           dataSource={data?.content as AssetRepairMaintenance[]}
-          loading={false}
+          loading={loading as boolean}
           totalElements={data?.totalElements as number}
           handleOpen={(record) => onUpsertRecord(record)}
           handleView={(record) => viewRepairMaintenance(record)}
@@ -100,6 +103,7 @@ export default function AssetRepairMaintenanceComponent({}: Props) {
           }}
         />
       </ProCard>
+      <PostedAssetDeliveries assetId={assetId} filter={state.filter} />
     </>
   );
 }
