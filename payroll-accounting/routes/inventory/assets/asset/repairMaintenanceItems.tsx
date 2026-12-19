@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { ProCard, ProFormGroup } from "@ant-design/pro-components";
-import { Input, Button, App } from "antd";
+import { Input, Button, App, Alert } from "antd";
 import { PlusCircleOutlined } from "@ant-design/icons";
 import { useDialog } from "@/hooks";
 import { AssetRepairMaintenanceItems, Item, RepairMaintenanceItemType } from "@/graphql/gql/graphql";
@@ -50,9 +50,10 @@ export default function AssetRepairMaintenanceItemsComponent({ rmId }: Props) {
   const [state, setState] = useState(initialState);
   const [isUpdating, setIsUpdating] = useState(false);
   const [itemList, setItemList] = useState<RepairMaintenanceItemRow[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const { message } = App.useApp();
 
-  const [data, loading, refetch] = useGetAssetRepairMaintenanceItem({
+  const [data, loading, refetch, listError] = useGetAssetRepairMaintenanceItem({
     variables: {
       ...state,
       rmId: rmId,
@@ -61,23 +62,33 @@ export default function AssetRepairMaintenanceItemsComponent({ rmId }: Props) {
   });
 
   useEffect(() => {
-    if (data) {
-      setItemList(data?.content);
+    if (data && !isUpdating) {
+      setItemList(data.content ?? []);
     }
-  }, [data]);
+  }, [data, isUpdating]);
 
   const [upsert, { loading: upsertLoading }] = useMutation(
     UPSERT_MP_REPAIR_MAINTENANCE_ITEM_RECORD,
     {
       ignoreResults: false,
-      onCompleted: (data) => {
-        if (data) {
+      errorPolicy: "none",
+      onCompleted: (result) => {
+        if (!result?.upsertMPAssetRepairMaintenanceItem?.id) {
+          setSaveError("No repair item was saved.");
+          setItemList(data?.content ?? []);
           setIsUpdating(false);
-          refetch();
-          message.success("Items successfully added");
+          return;
         }
+        setSaveError(null);
+        setIsUpdating(false);
+        refetch();
+        message.success("Items successfully saved");
       },
       onError: (error) => {
+        setSaveError(error.message);
+        // The batch save is transactional: on failure none of the selected rows were saved.
+        setItemList(data?.content ?? []);
+        setIsUpdating(false);
         message.error(error.message);
       },
     }
@@ -88,23 +99,19 @@ export default function AssetRepairMaintenanceItemsComponent({ rmId }: Props) {
       { defaultSelected: [], defaultKey: [], isSingleSelection: false },
       (newItems: SelectedInventoryItem[]) => {
         if (!_.isEmpty(newItems) && newItems.length > 0) {
-          newItems.forEach((n) => {
-            const isExist = _.filter(itemList, (e) => {
-              return e.item?.id === n.item.id;
-            });
-
-            if (isExist.length == 0) {
-              itemList.push({
+          setSaveError(null);
+          setItemList((current) => {
+            const additions = newItems.filter((n) =>
+              !current.some((item) => item.item?.id === n.item.id)
+            ).map((n) => ({
                 id: null,
                 quantity: 1,
                 item: n?.item,
                 itemType: RepairMaintenanceItemType.Material,
                 basePrice: null,
                 sourceOfficeId: n.office?.id,
-              });
-
-              setItemList([...itemList]);
-            }
+              } as RepairMaintenanceItemRow));
+            return [...current, ...additions];
           });
 
           setIsUpdating(true);
@@ -120,6 +127,11 @@ export default function AssetRepairMaintenanceItemsComponent({ rmId }: Props) {
   };
 
   const onSave = () => {
+    if (!rmId || itemList.length === 0) {
+      setSaveError("Add an item before saving.");
+      return;
+    }
+    setSaveError(null);
     var payload: any = [];
 
     itemList.map((item) => {
@@ -188,11 +200,13 @@ export default function AssetRepairMaintenanceItemsComponent({ rmId }: Props) {
           </ProFormGroup>
         }
       >
+        {saveError && <Alert type="error" showIcon message="Repair items were not saved" description={saveError} style={{ marginBottom: 16 }} />}
+        {listError && <Alert type="error" showIcon message="Unable to load repair items" style={{ marginBottom: 16 }} />}
         <AssetRepairMaintenanceItemTable
           dataSource={itemList}
           setItemList={(list) => setItemList([...list])}
           isUpdating={isUpdating}
-          loading={false}
+          loading={loading as boolean}
           totalElements={0 as number}
           handleOpen={(record) => {}}
           handleView={(record) => {}}
