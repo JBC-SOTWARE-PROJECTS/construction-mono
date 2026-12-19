@@ -46,17 +46,22 @@ class AssetRepairMaintenanceService extends AbstractDaoService<AssetRepairMainte
     Page<AssetRepairMaintenance> assetRepairMaintenanceListPageable(
             @GraphQLArgument(name = "filter") String filter,
             @GraphQLArgument(name = "page") Integer page,
-            @GraphQLArgument(name = "size") Integer size
+            @GraphQLArgument(name = "size") Integer size,
+            @GraphQLArgument(name = "asset") UUID asset
     ) {
 
-        String query = '''Select p from AssetRepairMaintenance p where
+        String query = '''Select p from AssetRepairMaintenance p where p.asset.id = :asset
+                        and p.company = :company and p.asset.company = :company and
 						lower(concat(p.serviceType,p.serviceClassification,p.workDescription)) like lower(concat('%',:filter,'%'))'''
 
-        String countQuery = '''Select count(p) from AssetRepairMaintenance p where
+        String countQuery = '''Select count(p) from AssetRepairMaintenance p where p.asset.id = :asset
+                        and p.company = :company and p.asset.company = :company and
 							lower(concat(p.serviceType,p.serviceClassification,p.workDescription)) like lower(concat('%',:filter,'%'))'''
 
         Map<String, Object> params = new HashMap<>()
         params.put('filter', filter)
+        params.put('asset', asset)
+        params.put('company', SecurityUtils.currentCompanyId())
 
 
 

@@ -6,6 +6,7 @@ import com.backend.gbp.domain.inventory.PurchaseOrderItems
 import com.backend.gbp.domain.inventory.ReceivingReport
 import com.backend.gbp.domain.inventory.ReceivingReportItem
 import com.backend.gbp.graphqlservices.base.AbstractDaoService
+import com.backend.gbp.security.SecurityUtils
 import com.backend.gbp.rest.dto.PurchasePODto
 import com.backend.gbp.rest.dto.PurchaseRecDto
 import com.backend.gbp.services.GeneratorService
@@ -59,6 +60,30 @@ class ReceivingReportItemService extends AbstractDaoService<ReceivingReportItem>
         Map<String, Object> params = new HashMap<>()
         params.put('id', id)
         createQuery(query, params).resultList.sort { it.item.descLong }
+    }
+
+    @GraphQLQuery(name = "postedAssetDeliveryItems")
+    List<ReceivingReportItem> postedAssetDeliveryItems(
+            @GraphQLArgument(name = "asset") UUID asset
+    ) {
+        UUID company = SecurityUtils.currentCompanyId()
+        if (asset == null || company == null) {
+            return []
+        }
+
+        String query = '''Select r from ReceivingReportItem r
+            join fetch r.receivingReport report
+            left join fetch r.item item
+            where report.assets.id = :asset
+              and report.assets.company = :company
+              and report.company = :company
+              and report.isPosted = true
+              and (report.isVoid = false or report.isVoid is null)
+            order by report.receiveDate desc, report.rrNo desc, item.descLong'''
+        Map<String, Object> params = new HashMap<>()
+        params.put('asset', asset)
+        params.put('company', company)
+        return createQuery(query, params).resultList
     }
 
     @GraphQLQuery(name = "getSrrItemByDateRange", description = "List of receiving report list per date range")
