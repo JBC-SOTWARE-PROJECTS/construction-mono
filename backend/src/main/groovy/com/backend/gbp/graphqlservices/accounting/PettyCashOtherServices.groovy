@@ -6,6 +6,7 @@ import com.backend.gbp.domain.accounting.PettyCashOther
 import com.backend.gbp.domain.assets.Assets
 import com.backend.gbp.domain.projects.Projects
 import com.backend.gbp.graphqlservices.base.AbstractDaoService
+import com.backend.gbp.security.SecurityUtils
 import com.backend.gbp.domain.accounting.ExpenseTransaction
 import com.backend.gbp.rest.dto.payables.PCVOthersDto
 import com.backend.gbp.services.GeneratorService
@@ -44,6 +45,29 @@ class PettyCashOtherServices extends AbstractDaoService<PettyCashOther> {
 	@GraphQLQuery(name = "othersByPetty")
 	List<PettyCashOther> othersByPetty(@GraphQLArgument(name = "id") UUID id) {
 		createQuery("Select da from PettyCashOther da where da.pettyCash.id = :id", ["id": id]).resultList
+	}
+
+	@GraphQLQuery(name = "postedAssetPettyCashLines")
+	@Transactional(readOnly = true)
+	List<PettyCashOther> postedAssetPettyCashLines(
+			@GraphQLArgument(name = "asset") UUID asset
+	) {
+		UUID company = SecurityUtils.currentCompanyId()
+		if (!asset || !company) {
+			return []
+		}
+
+		String query = '''Select line from PettyCashOther line
+			join fetch line.pettyCash voucher
+			left join fetch line.transType transactionType
+			where line.assets.id = :asset
+			  and line.assets.company = :company
+			  and voucher.company = :company
+			  and voucher.pcvCategory = 'OTHERS'
+			  and voucher.posted = true
+			  and voucher.status = 'POSTED'
+			order by voucher.pcvDate desc, voucher.pcvNo desc, line.id'''
+		createQuery(query, [asset: asset, company: company]).resultList
 	}
 
 

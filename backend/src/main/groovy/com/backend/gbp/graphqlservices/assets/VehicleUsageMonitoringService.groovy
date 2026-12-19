@@ -10,6 +10,7 @@ import com.backend.gbp.repository.asset.AssetsRepository
 import com.backend.gbp.repository.asset.VehicleUsageEmployeeRepository
 import com.backend.gbp.repository.asset.VehicleUsageExpenseRepository
 import com.backend.gbp.repository.asset.VehicleUsageRepository
+import com.backend.gbp.repository.accounting.PettyCashOtherRepository
 import com.backend.gbp.repository.inventory.ReceivingRepository
 import com.backend.gbp.repository.UserRepository
 import com.backend.gbp.security.SecurityUtils
@@ -72,6 +73,9 @@ class VehicleUsageMonitoringService extends AbstractDaoService<VehicleUsageMonit
 
     @Autowired
     AssetRepairMaintenanceItemRepository assetRepairMaintenanceItemRepository
+
+    @Autowired
+    PettyCashOtherRepository pettyCashOtherRepository
 
     @Autowired
     ReceivingRepository receivingRepository
@@ -198,7 +202,9 @@ class VehicleUsageMonitoringService extends AbstractDaoService<VehicleUsageMonit
                 ) ?: BigDecimal.ZERO
         BigDecimal postedDeliveryAmount = receivingRepository
                 .sumPostedAmountByAssetAndCompany(asset, company) ?: BigDecimal.ZERO
-        operatingExpenses = operatingExpenses.add(postedDeliveryAmount)
+        BigDecimal postedPettyCashAmount = pettyCashOtherRepository
+                .sumPostedAmountByAssetAndCompany(asset, company) ?: BigDecimal.ZERO
+        operatingExpenses = operatingExpenses.add(postedDeliveryAmount).add(postedPettyCashAmount)
         BigDecimal totalLaborCost = vehicleUsageEmployeeRepository
                 .sumLaborCostByAssetAndCompany(asset, company) ?: BigDecimal.ZERO
         BigDecimal totalRentalFee = vehicleUsageRepository
