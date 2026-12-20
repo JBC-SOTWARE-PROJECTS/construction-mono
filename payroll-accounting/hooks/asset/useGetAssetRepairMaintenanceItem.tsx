@@ -27,11 +27,11 @@ const GET_RECORDS = gql`
 `;
 
 const useGetAssetRepairMaintenanceItem = (props: QueryHookOptions ) => {
-  const { loading, data, refetch } = useQuery(GET_RECORDS, {
+  const { loading, data, refetch, error } = useQuery(GET_RECORDS, {
     ...props
   });
 
-  return [data?.list , loading, refetch];
+  return [data?.list , loading, refetch, error];
 };
 
 export default useGetAssetRepairMaintenanceItem;
